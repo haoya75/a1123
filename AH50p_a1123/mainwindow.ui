@@ -10,11 +10,14 @@
     <height>720</height>
    </rect>
   </property>
+  <property name="acceptDrops">
+   <bool>true</bool>
+  </property>
   <property name="windowTitle">
    <string>AI-Assisted Image Workspace</string>
   </property>
 
-  <!-- Central Widget：左側影像工作區 + 右側收合按鍵與側欄 -->
+  <!-- Central Widget：左側圓角主要工作區 + 右側圓角收合按鍵與側欄 -->
   <widget class="QWidget" name="centralwidget">
    <layout class="QHBoxLayout" name="centralLayout">
     <property name="spacing">
@@ -33,7 +36,7 @@
      <number>0</number>
     </property>
 
-    <!-- 左側：影像顯示區 + 右下角縮放列 -->
+    <!-- 左側外層容器：上下外距 6px，與右側圓角側欄高度切齊 -->
     <item>
      <widget class="QWidget" name="workspaceWidget" native="true">
       <layout class="QVBoxLayout" name="workspaceContainerLayout">
@@ -41,151 +44,246 @@
         <number>0</number>
        </property>
        <property name="leftMargin">
-        <number>0</number>
+        <number>6</number>
        </property>
        <property name="topMargin">
-        <number>0</number>
+        <number>6</number>
        </property>
        <property name="rightMargin">
-        <number>0</number>
+        <number>2</number>
        </property>
        <property name="bottomMargin">
-        <number>0</number>
+        <number>6</number>
        </property>
+
+       <!-- 主要工作區：圓角矩形方塊，拖曳圖片進入時透過 dragActive 動態屬性切換高亮邊框 -->
        <item>
-        <widget class="QScrollArea" name="imageScrollArea">
-         <property name="widgetResizable">
-          <bool>true</bool>
+        <widget class="QFrame" name="mainWorkspaceFrame">
+         <property name="styleSheet">
+          <string notr="true">QFrame#mainWorkspaceFrame {
+    background-color: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: 12px;
+}
+QFrame#mainWorkspaceFrame[dragActive="true"] {
+    background-color: #1c2a3a;
+    border: 2px solid #38bdf8;
+}</string>
          </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
          </property>
-         <widget class="QWidget" name="scrollAreaWidgetContents">
-          <property name="geometry">
-           <rect>
-            <x>0</x>
-            <y>0</y>
-            <width>994</width>
-            <height>578</height>
-           </rect>
-          </property>
-          <layout class="QVBoxLayout" name="workspaceLayout">
-           <item>
-            <widget class="QLabel" name="imageLabel">
-             <property name="styleSheet">
-              <string notr="true">background-color: #2b2b2b; color: #aaaaaa; font-size: 15px;</string>
-             </property>
-             <property name="text">
-              <string>影像工作區（請透過 File -&gt; Open 開啟影像）</string>
-             </property>
-             <property name="alignment">
-              <set>Qt::AlignCenter</set>
-             </property>
-            </widget>
-           </item>
-          </layout>
-         </widget>
-        </widget>
-       </item>
-       <item>
-        <widget class="QWidget" name="zoomBarWidget" native="true">
-         <layout class="QHBoxLayout" name="zoomBarLayout">
+         <layout class="QVBoxLayout" name="mainWorkspaceLayout">
           <property name="spacing">
            <number>8</number>
           </property>
           <property name="leftMargin">
-           <number>8</number>
+           <number>10</number>
           </property>
           <property name="topMargin">
-           <number>4</number>
+           <number>10</number>
           </property>
           <property name="rightMargin">
-           <number>12</number>
+           <number>10</number>
           </property>
           <property name="bottomMargin">
-           <number>4</number>
+           <number>8</number>
           </property>
+
+          <!-- 主要工作區標題 -->
           <item>
-           <spacer name="zoomHorizontalSpacer">
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
+           <widget class="QLabel" name="mainWorkspaceTitleLabel">
+            <property name="styleSheet">
+             <string notr="true">background: transparent; font-size: 14px; font-weight: bold; color: #ffffff;</string>
             </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>40</width>
-              <height>20</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QLabel" name="zoomTitleLabel">
             <property name="text">
-             <string>縮放：</string>
+             <string>主要工作區</string>
             </property>
            </widget>
           </item>
+
+          <!-- 影像工作區 -->
           <item>
-           <widget class="QSlider" name="zoomSlider">
-            <property name="minimumSize">
-             <size>
-              <width>150</width>
-              <height>0</height>
-             </size>
+           <widget class="QScrollArea" name="imageScrollArea">
+            <property name="styleSheet">
+             <string notr="true">QScrollArea#imageScrollArea {
+    background-color: #2b2b2b;
+    border: 1px solid #3c3c3c;
+    border-radius: 8px;
+}</string>
             </property>
-            <property name="maximumSize">
-             <size>
-              <width>180</width>
-              <height>16777215</height>
-             </size>
+            <property name="frameShape">
+             <enum>QFrame::NoFrame</enum>
             </property>
-            <property name="toolTip">
-             <string>調整影像縮放比例 (10% - 400%)</string>
-            </property>
-            <property name="minimum">
-             <number>10</number>
-            </property>
-            <property name="maximum">
-             <number>400</number>
-            </property>
-            <property name="singleStep">
-             <number>10</number>
-            </property>
-            <property name="pageStep">
-             <number>25</number>
-            </property>
-            <property name="value">
-             <number>100</number>
-            </property>
-            <property name="orientation">
-             <enum>Qt::Horizontal</enum>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QLabel" name="zoomPercentLabel">
-            <property name="minimumSize">
-             <size>
-              <width>48</width>
-              <height>0</height>
-             </size>
-            </property>
-            <property name="text">
-             <string>100%</string>
+            <property name="widgetResizable">
+             <bool>true</bool>
             </property>
             <property name="alignment">
-             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+             <set>Qt::AlignCenter</set>
             </property>
+            <widget class="QWidget" name="scrollAreaWidgetContents">
+             <property name="geometry">
+              <rect>
+               <x>0</x>
+               <y>0</y>
+               <width>960</width>
+               <height>520</height>
+              </rect>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">background-color: #2b2b2b;</string>
+             </property>
+             <layout class="QVBoxLayout" name="workspaceLayout">
+              <item>
+               <widget class="QLabel" name="imageLabel">
+                <property name="styleSheet">
+                 <string notr="true">background-color: #2b2b2b; color: #aaaaaa; font-size: 15px;</string>
+                </property>
+                <property name="text">
+                 <string>影像工作區（請透過 檔案 -&gt; 開啟 或直接拖曳圖片至此）</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignCenter</set>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
            </widget>
           </item>
+
+          <!-- 縮放滑桿與重製縮放比控制列 -->
           <item>
-           <widget class="QPushButton" name="resetZoomButton">
-            <property name="toolTip">
-             <string>將縮放比例重置為 100%</string>
+           <widget class="QWidget" name="zoomBarWidget" native="true">
+            <property name="styleSheet">
+             <string notr="true">background: transparent;</string>
             </property>
-            <property name="text">
-             <string>重製縮放比</string>
-            </property>
+            <layout class="QHBoxLayout" name="zoomBarLayout">
+             <property name="spacing">
+              <number>8</number>
+             </property>
+             <property name="leftMargin">
+              <number>2</number>
+             </property>
+             <property name="topMargin">
+              <number>2</number>
+             </property>
+             <property name="rightMargin">
+              <number>2</number>
+             </property>
+             <property name="bottomMargin">
+              <number>2</number>
+             </property>
+             <item>
+              <spacer name="zoomHorizontalSpacer">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QLabel" name="zoomTitleLabel">
+               <property name="styleSheet">
+                <string notr="true">color: #e0e0e0; background: transparent;</string>
+               </property>
+               <property name="text">
+                <string>縮放：</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSlider" name="zoomSlider">
+               <property name="minimumSize">
+                <size>
+                 <width>150</width>
+                 <height>0</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>180</width>
+                 <height>16777215</height>
+                </size>
+               </property>
+               <property name="toolTip">
+                <string>調整影像縮放比例 (10% - 400%)</string>
+               </property>
+               <property name="minimum">
+                <number>10</number>
+               </property>
+               <property name="maximum">
+                <number>400</number>
+               </property>
+               <property name="singleStep">
+                <number>10</number>
+               </property>
+               <property name="pageStep">
+                <number>25</number>
+               </property>
+               <property name="value">
+                <number>100</number>
+               </property>
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="zoomPercentLabel">
+               <property name="minimumSize">
+                <size>
+                 <width>48</width>
+                 <height>0</height>
+                </size>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">color: #e0e0e0; background: transparent;</string>
+               </property>
+               <property name="text">
+                <string>100%</string>
+               </property>
+               <property name="alignment">
+                <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="resetZoomButton">
+               <property name="toolTip">
+                <string>將縮放比例重置為 100%</string>
+               </property>
+               <property name="styleSheet">
+                <string notr="true">QPushButton {
+    background-color: #3a3a3d;
+    color: #ffffff;
+    border: 1px solid #4e4e52;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+QPushButton:hover {
+    background-color: #505054;
+}
+QPushButton:pressed {
+    background-color: #2c2c2e;
+}
+QPushButton:disabled {
+    background-color: #2e2e30;
+    color: #777777;
+    border-color: #3a3a3c;
+}</string>
+               </property>
+               <property name="text">
+                <string>重製縮放比</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </widget>
           </item>
          </layout>
@@ -195,23 +293,38 @@
      </widget>
     </item>
 
-    <!-- 右上方開啟/關閉側欄按鍵軌（會隨側欄一同滑出） -->
+    <!-- 右上方開啟/關閉側欄按鍵軌（左側圓角，展開時與側欄接合成完整圓角面板） -->
     <item>
-     <widget class="QWidget" name="sidebarToggleRail" native="true">
+     <widget class="QFrame" name="sidebarToggleRail">
       <property name="minimumSize">
        <size>
-        <width>28</width>
+        <width>34</width>
         <height>0</height>
        </size>
       </property>
       <property name="maximumSize">
        <size>
-        <width>28</width>
+        <width>34</width>
         <height>16777215</height>
        </size>
       </property>
       <property name="styleSheet">
-       <string notr="true">background-color: #252526; border-left: 1px solid #3c3c3c;</string>
+       <string notr="true">QFrame#sidebarToggleRail {
+    background-color: #252526;
+    border-top: 1px solid #3c3c3c;
+    border-left: 1px solid #3c3c3c;
+    border-bottom: 1px solid #3c3c3c;
+    border-right: none;
+    border-top-left-radius: 12px;
+    border-bottom-left-radius: 12px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    margin-left: 4px;
+    margin-right: 0px;
+}</string>
+      </property>
+      <property name="frameShape">
+       <enum>QFrame::NoFrame</enum>
       </property>
       <layout class="QVBoxLayout" name="sidebarToggleLayout">
        <property name="spacing">
@@ -221,13 +334,13 @@
         <number>2</number>
        </property>
        <property name="topMargin">
-        <number>6</number>
+        <number>8</number>
        </property>
        <property name="rightMargin">
         <number>2</number>
        </property>
        <property name="bottomMargin">
-        <number>6</number>
+        <number>8</number>
        </property>
        <item>
         <widget class="QPushButton" name="sidebarToggleButton">
@@ -251,7 +364,7 @@
     background-color: #3a3a3d;
     color: #ffffff;
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     font-weight: bold;
     font-size: 14px;
 }
@@ -284,7 +397,7 @@ QPushButton:pressed {
      </widget>
     </item>
 
-    <!-- 右側滑出側欄（初始寬度為 0，展開後連同按鍵佔畫面 1/5） -->
+    <!-- 右側滑出側欄（右側圓角，初始寬度為 0，展開後連同按鍵佔畫面 1/5） -->
     <item>
      <widget class="QFrame" name="rightSidebarWidget">
       <property name="minimumSize">
@@ -302,12 +415,21 @@ QPushButton:pressed {
       <property name="styleSheet">
        <string notr="true">QFrame#rightSidebarWidget {
     background-color: #252526;
-    border-left: 1px solid #3c3c3c;
+    border-top: 1px solid #3c3c3c;
+    border-right: 1px solid #3c3c3c;
+    border-bottom: 1px solid #3c3c3c;
+    border-left: 1px solid #333333;
+    border-top-right-radius: 12px;
+    border-bottom-right-radius: 12px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    margin-left: 0px;
+    margin-right: 6px;
     color: #e0e0e0;
 }</string>
       </property>
       <property name="frameShape">
-       <enum>QFrame::StyledPanel</enum>
+       <enum>QFrame::NoFrame</enum>
       </property>
       <layout class="QVBoxLayout" name="rightSidebarLayout">
        <property name="spacing">
@@ -345,7 +467,7 @@ QPushButton:pressed {
           <string notr="true">QLabel#navigatorPreviewLabel {
     background-color: #1e1e1e;
     border: 1px solid #3c3c3c;
-    border-radius: 4px;
+    border-radius: 8px;
     color: #888888;
     font-size: 12px;
 }</string>

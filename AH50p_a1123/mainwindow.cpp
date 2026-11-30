@@ -7,6 +7,8 @@
 #include <QEasingCurve>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHBoxLayout>
+#include <QImageReader>
 #include <QMargins>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -19,6 +21,7 @@
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QTimer>
+#include <QUrl>
 #include <QWheelEvent>
 #include <QtGlobal>
 
@@ -28,7 +31,10 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
 
-    // 監聽影像工作區尺寸變化、Ctrl + 滑鼠滾輪縮放，以及側欄預覽區互動
+    // 明確啟用視窗拖放接收，確保外部檔案拖入時會觸發 dragEnterEvent / dropEvent
+    setAcceptDrops(true);
+
+    // 安裝事件過濾器，分別監聽工作區尺寸、滾輪縮放及右側導覽縮圖的滑鼠操作
     ui->imageScrollArea->installEventFilter(this);
     ui->imageScrollArea->viewport()->installEventFilter(this);
     ui->navigatorPreviewLabel->installEventFilter(this);
@@ -36,6 +42,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     setupFallbackIcons();
     setupSettingsCornerButton();
+    setupDropOverlay();
     setupSidebarAnimation();
     setupConnections();
     loadSavedLanguage();
@@ -50,6 +57,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::setupConnections()
 {
+    // 功能表與工具列 Action 連接
     connect(ui->actionOpen, &QAction::triggered, this, &MainWindow::onOpenImage);
     connect(ui->actionSave, &QAction::triggered, this, &MainWindow::onSaveImage);
     connect(ui->actionSaveAs, &QAction::triggered, this, &MainWindow::onSaveImageAs);
@@ -57,17 +65,21 @@ void MainWindow::setupConnections()
     connect(ui->actionUndo, &QAction::triggered, this, &MainWindow::onUndo);
     connect(ui->actionRedo, &QAction::triggered, this, &MainWindow::onRedo);
     connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::onOpenSettings);
+
+    // 縮放滑桿、重製縮放比按鈕、右側側欄開關按鈕連接
     connect(ui->zoomSlider, &QSlider::valueChanged, this, &MainWindow::onZoomSliderChanged);
     connect(ui->resetZoomButton, &QPushButton::clicked, this, &MainWindow::onResetZoom);
     connect(ui->sidebarToggleButton, &QPushButton::clicked, this, &MainWindow::onToggleSidebar);
 
-    // 捲軸移動或範圍改變時，即時同步更新右側預覽紅框
+    // 主工作區捲軸位置變動時同步重繪右側預覽紅框
     connect(ui->imageScrollArea->horizontalScrollBar(), &QScrollBar::valueChanged, this, [this]() {
         scheduleNavigatorUpdate(!m_isDraggingNavigator);
     });
     connect(ui->imageScrollArea->verticalScrollBar(), &QScrollBar::valueChanged, this, [this]() {
         scheduleNavigatorUpdate(!m_isDraggingNavigator);
     });
+
+    // 圖片縮放或視窗變動導致捲軸範圍改變時，重新對齊紅框比例
     connect(ui->imageScrollArea->horizontalScrollBar(), &QScrollBar::rangeChanged, this, [this]() {
         scheduleNavigatorUpdate(true);
     });
@@ -75,7 +87,7 @@ void MainWindow::setupConnections()
         scheduleNavigatorUpdate(true);
     });
 
-    // actionExit 已於 mainwindow.ui 連接至 MainWindow::close()
+    // 註：actionExit 已於 mainwindow.ui 的 <connections> 中直接連接至 MainWindow::close()
 }
 
 void MainWindow::setupFallbackIcons()
@@ -133,14 +145,41 @@ void MainWindow::setupSettingsCornerButton()
 {
     addAction(ui->actionSettings);
 
-    m_settingsButton = new QToolButton(ui->menubar);
+    // 以容器搭配右側 12px 邊距，讓設定齒輪往左移動並與視窗右緣保留空間
+    auto *cornerContainer = new QWidget(ui->menubar);
+    auto *cornerLayout = new QHBoxLayout(cornerContainer);
+    cornerLayout->setContentsMargins(0, 0, 12, 0);
+    cornerLayout->setSpacing(0);
+
+    m_settingsButton = new QToolButton(cornerContainer);
     m_settingsButton->setDefaultAction(ui->actionSettings);
     m_settingsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_settingsButton->setAutoRaise(true);
     m_settingsButton->setIconSize(QSize(16, 16));
     m_settingsButton->setFixedWidth(28);
 
-    ui->menubar->setCornerWidget(m_settingsButton, Qt::TopRightCorner);
+    cornerLayout->addWidget(m_settingsButton);
+    ui->menubar->setCornerWidget(cornerContainer, Qt::TopRightCorner);
+}
+
+void MainWindow::setupDropOverlay()
+{
+    // 建立覆蓋於 imageScrollArea 上的灰色系醒目遮罩
+    m_dropOverlayLabel = new QLabel(ui->imageScrollArea);
+    m_dropOverlayLabel->setAlignment(Qt::AlignCenter);
+    m_dropOverlayLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    m_dropOverlayLabel->setStyleSheet(QStringLiteral(
+        "QLabel {"
+        "    background-color: rgba(65, 65, 70, 210);"
+        "    border: 3px dashed #d0d0d5;"
+        "    border-radius: 8px;"
+        "    color: #ffffff;"
+        "    font-size: 24px;"
+        "    font-weight: bold;"
+        "    letter-spacing: 2px;"
+        "}"
+        ));
+    m_dropOverlayLabel->hide();
 }
 
 void MainWindow::setupSidebarAnimation()
@@ -225,6 +264,12 @@ void MainWindow::applyLanguage(SettingsDialog::Language language)
     // ToolBar
     ui->mainToolBar->setWindowTitle(localizedText(QStringLiteral("主工具列"), QStringLiteral("Main Toolbar")));
 
+    // 主要工作區標題與拖曳遮罩文字
+    ui->mainWorkspaceTitleLabel->setText(localizedText(QStringLiteral("主要工作區"), QStringLiteral("Main Workspace")));
+    if (m_dropOverlayLabel) {
+        m_dropOverlayLabel->setText(localizedText(QStringLiteral("拖曳加入圖片"), QStringLiteral("Drop Image Here")));
+    }
+
     // 縮放控制列
     ui->zoomTitleLabel->setText(localizedText(QStringLiteral("縮放："), QStringLiteral("Zoom:")));
     ui->zoomSlider->setToolTip(localizedText(
@@ -247,8 +292,8 @@ void MainWindow::applyLanguage(SettingsDialog::Language language)
 
     if (m_currentPixmap.isNull()) {
         ui->imageLabel->setText(localizedText(
-            QStringLiteral("影像工作區（請透過 檔案 -> 開啟 開啟影像）"),
-            QStringLiteral("Image Workspace (Open an image via File -> Open)")));
+            QStringLiteral("影像工作區（請透過 檔案 -> 開啟 或直接拖曳圖片至此）"),
+            QStringLiteral("Image Workspace (Open via File -> Open or drag & drop an image here)")));
         ui->navigatorPreviewLabel->setPixmap(QPixmap());
         ui->navigatorPreviewLabel->setText(localizedText(
             QStringLiteral("尚無影像"),
@@ -274,6 +319,141 @@ void MainWindow::updateWindowTitle()
 QString MainWindow::localizedText(const QString &zh, const QString &en) const
 {
     return (m_currentLanguage == SettingsDialog::Language::TraditionalChinese) ? zh : en;
+}
+
+QString MainWindow::extractImagePathFromMimeData(const QMimeData *mimeData) const
+{
+    if (!mimeData || !mimeData->hasUrls()) {
+        return QString();
+    }
+
+    // 取得 Qt 目前支援的所有影像副檔名（png, jpg, jpeg, bmp, tif, webp 等）
+    const QList<QByteArray> supportedFormats = QImageReader::supportedImageFormats();
+
+    for (const QUrl &url : mimeData->urls()) {
+        if (!url.isLocalFile()) {
+            continue;
+        }
+        const QString localPath = url.toLocalFile();
+        const QFileInfo info(localPath);
+        if (!info.isFile()) {
+            continue;
+        }
+        const QByteArray suffix = info.suffix().toLower().toUtf8();
+        if (!suffix.isEmpty() && supportedFormats.contains(suffix)) {
+            return localPath;
+        }
+    }
+
+    return QString();
+}
+
+void MainWindow::setDropHighlightActive(bool active)
+{
+    // 1. 切換外層 mainWorkspaceFrame 的動態屬性並重新套用樣式表，讓圓角外框同步亮起
+    ui->mainWorkspaceFrame->setProperty("dragActive", active);
+    ui->mainWorkspaceFrame->style()->unpolish(ui->mainWorkspaceFrame);
+    ui->mainWorkspaceFrame->style()->polish(ui->mainWorkspaceFrame);
+    ui->mainWorkspaceFrame->update();
+
+    // 2. 顯示或隱藏覆蓋於影像工作區上方的「拖曳加入圖片」醒目遮罩
+    if (!m_dropOverlayLabel) {
+        return;
+    }
+
+    if (active) {
+        m_dropOverlayLabel->setGeometry(ui->imageScrollArea->rect());
+        m_dropOverlayLabel->raise();
+        m_dropOverlayLabel->show();
+    } else {
+        m_dropOverlayLabel->hide();
+    }
+}
+
+bool MainWindow::loadImageFromPath(const QString &filePath)
+{
+    if (filePath.isEmpty()) {
+        return false;
+    }
+
+    QImage loadedImage(filePath);
+    if (loadedImage.isNull()) {
+        QMessageBox::warning(
+            this,
+            localizedText(QStringLiteral("開啟失敗"), QStringLiteral("Open Failed")),
+            localizedText(
+                QStringLiteral("無法載入影像檔案：\n%1"),
+                QStringLiteral("Failed to load image file:\n%1")).arg(filePath)
+            );
+        return false;
+    }
+
+    // 重置原始圖、目前圖、縮圖快取與操作歷史
+    m_originalImage = loadedImage;
+    m_currentImage = loadedImage;
+    m_currentPixmap = QPixmap::fromImage(m_currentImage);
+    refreshNavigatorSourcePixmap();
+    m_currentFilePath = filePath;
+    m_undoStack.clear();
+    m_redoStack.clear();
+
+    // 以目前工作區大小計算 100% 最佳完整顯示比例並更新畫面
+    m_baseScale = calculateFitScale();
+    resetZoom();
+    updateImageDisplay(true);
+    updateActionStates();
+    updateWindowTitle();
+
+    const QFileInfo info(filePath);
+    ui->statusbar->showMessage(
+        localizedText(
+            QStringLiteral("已開啟：%1 (%2 x %3)"),
+            QStringLiteral("Opened: %1 (%2 x %3)"))
+            .arg(info.fileName())
+            .arg(m_currentImage.width())
+            .arg(m_currentImage.height()),
+        5000
+        );
+    return true;
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    // 僅在偵測到支援的本機圖片檔案時接受拖曳並啟動醒目效果；非圖片檔案直接忽略
+    if (!extractImagePathFromMimeData(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+        setDropHighlightActive(true);
+    } else {
+        event->ignore();
+    }
+}
+
+void MainWindow::dragMoveEvent(QDragMoveEvent *event)
+{
+    if (!extractImagePathFromMimeData(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
+}
+
+void MainWindow::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    setDropHighlightActive(false);
+    event->accept();
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    setDropHighlightActive(false);
+
+    const QString imagePath = extractImagePathFromMimeData(event->mimeData());
+    if (!imagePath.isEmpty()) {
+        loadImageFromPath(imagePath);
+        event->acceptProposedAction();
+    } else {
+        event->ignore();
+    }
 }
 
 void MainWindow::onOpenSettings()
@@ -349,8 +529,11 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
-    // 1. 影像工作區尺寸變動時，動態重算 100% 最佳比例並更新預覽紅框
+    // 【攔截 1】影像工作區尺寸變動：同步調整拖曳遮罩大小並動態重算 100% 最佳比例
     if (watched == ui->imageScrollArea && event->type() == QEvent::Resize) {
+        if (m_dropOverlayLabel) {
+            m_dropOverlayLabel->setGeometry(ui->imageScrollArea->rect());
+        }
         if (!m_currentPixmap.isNull()) {
             m_baseScale = calculateFitScale();
             const bool isAnimating = m_sidebarAnimation &&
@@ -360,7 +543,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         return false;
     }
 
-    // 2. 右側預覽縮圖：尺寸變動重繪 + 滑鼠點擊／拖曳紅框同步移動主工作區捲軸
+    // 【攔截 2】右側導覽預覽縮圖的尺寸變更與滑鼠點擊／拖曳紅框互動
     if (watched == ui->navigatorPreviewLabel) {
         if (event->type() == QEvent::Resize) {
             if (!m_currentPixmap.isNull()) {
@@ -394,7 +577,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
                     QScrollBar *hBar = ui->imageScrollArea->horizontalScrollBar();
                     QScrollBar *vBar = ui->imageScrollArea->verticalScrollBar();
 
-                    // 若點在紅框外，先將主工作區檢視中心跳轉至點擊位置，再無縫接續拖曳
                     if (!m_navMappedViewportRect.adjusted(-4.0, -4.0, 4.0, 4.0).contains(canvasPos)) {
                         const double contentX = m_navUnionRect.left() + (canvasPos.x() - m_navOrigin.x()) / m_navScale;
                         const double contentY = m_navUnionRect.top() + (canvasPos.y() - m_navOrigin.y()) / m_navScale;
@@ -440,7 +622,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         }
     }
 
-    // 3. Ctrl + 滑鼠滾輪縮放影像
+    // 【攔截 3】在影像工作區按住 Ctrl + 滑鼠滾輪進行縮放
     if (watched == ui->imageScrollArea->viewport() && event->type() == QEvent::Wheel) {
         auto *wheelEvent = static_cast<QWheelEvent *>(event);
         if (wheelEvent->modifiers().testFlag(Qt::ControlModifier)) {
@@ -478,46 +660,9 @@ void MainWindow::onOpenImage()
             QStringLiteral("Image Files (*.png *.jpg *.jpeg *.bmp *.tif *.tiff);;All Files (*.*)"))
         );
 
-    if (filePath.isEmpty()) {
-        return;
+    if (!filePath.isEmpty()) {
+        loadImageFromPath(filePath);
     }
-
-    QImage loadedImage(filePath);
-    if (loadedImage.isNull()) {
-        QMessageBox::warning(
-            this,
-            localizedText(QStringLiteral("開啟失敗"), QStringLiteral("Open Failed")),
-            localizedText(
-                QStringLiteral("無法載入影像檔案：\n%1"),
-                QStringLiteral("Failed to load image file:\n%1")).arg(filePath)
-            );
-        return;
-    }
-
-    m_originalImage = loadedImage;
-    m_currentImage = loadedImage;
-    m_currentPixmap = QPixmap::fromImage(m_currentImage);
-    refreshNavigatorSourcePixmap();
-    m_currentFilePath = filePath;
-    m_undoStack.clear();
-    m_redoStack.clear();
-
-    m_baseScale = calculateFitScale();
-    resetZoom();
-    updateImageDisplay(true);
-    updateActionStates();
-    updateWindowTitle();
-
-    const QFileInfo info(filePath);
-    ui->statusbar->showMessage(
-        localizedText(
-            QStringLiteral("已開啟：%1 (%2 x %3)"),
-            QStringLiteral("Opened: %1 (%2 x %3)"))
-            .arg(info.fileName())
-            .arg(m_currentImage.width())
-            .arg(m_currentImage.height()),
-        5000
-        );
 }
 
 void MainWindow::onSaveImage()
@@ -791,7 +936,6 @@ void MainWindow::updateNavigatorPreview(bool smooth)
         return;
     }
 
-    // 統一在 scrollAreaWidgetContents 座標系計算「目前檢視範圍」與「實際顯示圖片」
     const QPoint viewportTopLeft = contents->mapFrom(viewport, QPoint(0, 0));
     const QRectF viewportRect(
         viewportTopLeft.x(),
@@ -852,7 +996,6 @@ void MainWindow::updateNavigatorPreview(bool smooth)
     const QRectF mappedImageRect = mapToCanvas(imageRect);
     const QRectF mappedViewportRect = mapToCanvas(viewportRect);
 
-    // 儲存映射參數，供滑鼠點擊與拖曳反算主工作區捲軸位置
     m_navUnionRect = unionRect;
     m_navViewportContentRect = viewportRect;
     m_navMappedViewportRect = mappedViewportRect;

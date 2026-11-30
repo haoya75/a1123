@@ -44,6 +44,9 @@ public:
     QHBoxLayout *centralLayout;
     QWidget *workspaceWidget;
     QVBoxLayout *workspaceContainerLayout;
+    QFrame *mainWorkspaceFrame;
+    QVBoxLayout *mainWorkspaceLayout;
+    QLabel *mainWorkspaceTitleLabel;
     QScrollArea *imageScrollArea;
     QWidget *scrollAreaWidgetContents;
     QVBoxLayout *workspaceLayout;
@@ -55,7 +58,7 @@ public:
     QSlider *zoomSlider;
     QLabel *zoomPercentLabel;
     QPushButton *resetZoomButton;
-    QWidget *sidebarToggleRail;
+    QFrame *sidebarToggleRail;
     QVBoxLayout *sidebarToggleLayout;
     QPushButton *sidebarToggleButton;
     QSpacerItem *sidebarToggleSpacer;
@@ -77,6 +80,7 @@ public:
         if (MainWindow->objectName().isEmpty())
             MainWindow->setObjectName("MainWindow");
         MainWindow->resize(1024, 720);
+        MainWindow->setAcceptDrops(true);
         actionOpen = new QAction(MainWindow);
         actionOpen->setObjectName("actionOpen");
         QIcon icon(QIcon::fromTheme(QString::fromUtf8("document-open")));
@@ -120,14 +124,43 @@ public:
         workspaceContainerLayout = new QVBoxLayout(workspaceWidget);
         workspaceContainerLayout->setSpacing(0);
         workspaceContainerLayout->setObjectName("workspaceContainerLayout");
-        workspaceContainerLayout->setContentsMargins(0, 0, 0, 0);
-        imageScrollArea = new QScrollArea(workspaceWidget);
+        workspaceContainerLayout->setContentsMargins(6, 6, 2, 6);
+        mainWorkspaceFrame = new QFrame(workspaceWidget);
+        mainWorkspaceFrame->setObjectName("mainWorkspaceFrame");
+        mainWorkspaceFrame->setStyleSheet(QString::fromUtf8("QFrame#mainWorkspaceFrame {\n"
+"    background-color: #252526;\n"
+"    border: 1px solid #3c3c3c;\n"
+"    border-radius: 12px;\n"
+"}\n"
+"QFrame#mainWorkspaceFrame[dragActive=\"true\"] {\n"
+"    background-color: #1c2a3a;\n"
+"    border: 2px solid #38bdf8;\n"
+"}"));
+        mainWorkspaceFrame->setFrameShape(QFrame::NoFrame);
+        mainWorkspaceLayout = new QVBoxLayout(mainWorkspaceFrame);
+        mainWorkspaceLayout->setSpacing(8);
+        mainWorkspaceLayout->setObjectName("mainWorkspaceLayout");
+        mainWorkspaceLayout->setContentsMargins(10, 10, 10, 8);
+        mainWorkspaceTitleLabel = new QLabel(mainWorkspaceFrame);
+        mainWorkspaceTitleLabel->setObjectName("mainWorkspaceTitleLabel");
+        mainWorkspaceTitleLabel->setStyleSheet(QString::fromUtf8("background: transparent; font-size: 14px; font-weight: bold; color: #ffffff;"));
+
+        mainWorkspaceLayout->addWidget(mainWorkspaceTitleLabel);
+
+        imageScrollArea = new QScrollArea(mainWorkspaceFrame);
         imageScrollArea->setObjectName("imageScrollArea");
+        imageScrollArea->setStyleSheet(QString::fromUtf8("QScrollArea#imageScrollArea {\n"
+"    background-color: #2b2b2b;\n"
+"    border: 1px solid #3c3c3c;\n"
+"    border-radius: 8px;\n"
+"}"));
+        imageScrollArea->setFrameShape(QFrame::NoFrame);
         imageScrollArea->setWidgetResizable(true);
         imageScrollArea->setAlignment(Qt::AlignCenter);
         scrollAreaWidgetContents = new QWidget();
         scrollAreaWidgetContents->setObjectName("scrollAreaWidgetContents");
-        scrollAreaWidgetContents->setGeometry(QRect(0, 0, 994, 578));
+        scrollAreaWidgetContents->setGeometry(QRect(0, 0, 960, 520));
+        scrollAreaWidgetContents->setStyleSheet(QString::fromUtf8("background-color: #2b2b2b;"));
         workspaceLayout = new QVBoxLayout(scrollAreaWidgetContents);
         workspaceLayout->setObjectName("workspaceLayout");
         imageLabel = new QLabel(scrollAreaWidgetContents);
@@ -139,20 +172,22 @@ public:
 
         imageScrollArea->setWidget(scrollAreaWidgetContents);
 
-        workspaceContainerLayout->addWidget(imageScrollArea);
+        mainWorkspaceLayout->addWidget(imageScrollArea);
 
-        zoomBarWidget = new QWidget(workspaceWidget);
+        zoomBarWidget = new QWidget(mainWorkspaceFrame);
         zoomBarWidget->setObjectName("zoomBarWidget");
+        zoomBarWidget->setStyleSheet(QString::fromUtf8("background: transparent;"));
         zoomBarLayout = new QHBoxLayout(zoomBarWidget);
         zoomBarLayout->setSpacing(8);
         zoomBarLayout->setObjectName("zoomBarLayout");
-        zoomBarLayout->setContentsMargins(8, 4, 12, 4);
+        zoomBarLayout->setContentsMargins(2, 2, 2, 2);
         zoomHorizontalSpacer = new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
 
         zoomBarLayout->addItem(zoomHorizontalSpacer);
 
         zoomTitleLabel = new QLabel(zoomBarWidget);
         zoomTitleLabel->setObjectName("zoomTitleLabel");
+        zoomTitleLabel->setStyleSheet(QString::fromUtf8("color: #e0e0e0; background: transparent;"));
 
         zoomBarLayout->addWidget(zoomTitleLabel);
 
@@ -172,30 +207,65 @@ public:
         zoomPercentLabel = new QLabel(zoomBarWidget);
         zoomPercentLabel->setObjectName("zoomPercentLabel");
         zoomPercentLabel->setMinimumSize(QSize(48, 0));
+        zoomPercentLabel->setStyleSheet(QString::fromUtf8("color: #e0e0e0; background: transparent;"));
         zoomPercentLabel->setAlignment(Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter);
 
         zoomBarLayout->addWidget(zoomPercentLabel);
 
         resetZoomButton = new QPushButton(zoomBarWidget);
         resetZoomButton->setObjectName("resetZoomButton");
+        resetZoomButton->setStyleSheet(QString::fromUtf8("QPushButton {\n"
+"    background-color: #3a3a3d;\n"
+"    color: #ffffff;\n"
+"    border: 1px solid #4e4e52;\n"
+"    border-radius: 6px;\n"
+"    padding: 4px 10px;\n"
+"}\n"
+"QPushButton:hover {\n"
+"    background-color: #505054;\n"
+"}\n"
+"QPushButton:pressed {\n"
+"    background-color: #2c2c2e;\n"
+"}\n"
+"QPushButton:disabled {\n"
+"    background-color: #2e2e30;\n"
+"    color: #777777;\n"
+"    border-color: #3a3a3c;\n"
+"}"));
 
         zoomBarLayout->addWidget(resetZoomButton);
 
 
-        workspaceContainerLayout->addWidget(zoomBarWidget);
+        mainWorkspaceLayout->addWidget(zoomBarWidget);
+
+
+        workspaceContainerLayout->addWidget(mainWorkspaceFrame);
 
 
         centralLayout->addWidget(workspaceWidget);
 
-        sidebarToggleRail = new QWidget(centralwidget);
+        sidebarToggleRail = new QFrame(centralwidget);
         sidebarToggleRail->setObjectName("sidebarToggleRail");
-        sidebarToggleRail->setMinimumSize(QSize(28, 0));
-        sidebarToggleRail->setMaximumSize(QSize(28, 16777215));
-        sidebarToggleRail->setStyleSheet(QString::fromUtf8("background-color: #252526; border-left: 1px solid #3c3c3c;"));
+        sidebarToggleRail->setMinimumSize(QSize(34, 0));
+        sidebarToggleRail->setMaximumSize(QSize(34, 16777215));
+        sidebarToggleRail->setStyleSheet(QString::fromUtf8("QFrame#sidebarToggleRail {\n"
+"    background-color: #252526;\n"
+"    border-top: 1px solid #3c3c3c;\n"
+"    border-left: 1px solid #3c3c3c;\n"
+"    border-bottom: 1px solid #3c3c3c;\n"
+"    border-right: none;\n"
+"    border-top-left-radius: 12px;\n"
+"    border-bottom-left-radius: 12px;\n"
+"    margin-top: 6px;\n"
+"    margin-bottom: 6px;\n"
+"    margin-left: 4px;\n"
+"    margin-right: 0px;\n"
+"}"));
+        sidebarToggleRail->setFrameShape(QFrame::NoFrame);
         sidebarToggleLayout = new QVBoxLayout(sidebarToggleRail);
         sidebarToggleLayout->setSpacing(0);
         sidebarToggleLayout->setObjectName("sidebarToggleLayout");
-        sidebarToggleLayout->setContentsMargins(2, 6, 2, 6);
+        sidebarToggleLayout->setContentsMargins(2, 8, 2, 8);
         sidebarToggleButton = new QPushButton(sidebarToggleRail);
         sidebarToggleButton->setObjectName("sidebarToggleButton");
         sidebarToggleButton->setMinimumSize(QSize(24, 32));
@@ -204,7 +274,7 @@ public:
 "    background-color: #3a3a3d;\n"
 "    color: #ffffff;\n"
 "    border: none;\n"
-"    border-radius: 4px;\n"
+"    border-radius: 6px;\n"
 "    font-weight: bold;\n"
 "    font-size: 14px;\n"
 "}\n"
@@ -230,10 +300,19 @@ public:
         rightSidebarWidget->setMaximumSize(QSize(0, 16777215));
         rightSidebarWidget->setStyleSheet(QString::fromUtf8("QFrame#rightSidebarWidget {\n"
 "    background-color: #252526;\n"
-"    border-left: 1px solid #3c3c3c;\n"
+"    border-top: 1px solid #3c3c3c;\n"
+"    border-right: 1px solid #3c3c3c;\n"
+"    border-bottom: 1px solid #3c3c3c;\n"
+"    border-left: 1px solid #333333;\n"
+"    border-top-right-radius: 12px;\n"
+"    border-bottom-right-radius: 12px;\n"
+"    margin-top: 6px;\n"
+"    margin-bottom: 6px;\n"
+"    margin-left: 0px;\n"
+"    margin-right: 6px;\n"
 "    color: #e0e0e0;\n"
 "}"));
-        rightSidebarWidget->setFrameShape(QFrame::StyledPanel);
+        rightSidebarWidget->setFrameShape(QFrame::NoFrame);
         rightSidebarLayout = new QVBoxLayout(rightSidebarWidget);
         rightSidebarLayout->setSpacing(10);
         rightSidebarLayout->setObjectName("rightSidebarLayout");
@@ -245,7 +324,7 @@ public:
         navigatorPreviewLabel->setStyleSheet(QString::fromUtf8("QLabel#navigatorPreviewLabel {\n"
 "    background-color: #1e1e1e;\n"
 "    border: 1px solid #3c3c3c;\n"
-"    border-radius: 4px;\n"
+"    border-radius: 8px;\n"
 "    color: #888888;\n"
 "    font-size: 12px;\n"
 "}"));
@@ -377,7 +456,8 @@ public:
 #if QT_CONFIG(shortcut)
         actionSettings->setShortcut(QCoreApplication::translate("MainWindow", "Ctrl+,", nullptr));
 #endif // QT_CONFIG(shortcut)
-        imageLabel->setText(QCoreApplication::translate("MainWindow", "\345\275\261\345\203\217\345\267\245\344\275\234\345\215\200\357\274\210\350\253\213\351\200\217\351\201\216 File -> Open \351\226\213\345\225\237\345\275\261\345\203\217\357\274\211", nullptr));
+        mainWorkspaceTitleLabel->setText(QCoreApplication::translate("MainWindow", "\344\270\273\350\246\201\345\267\245\344\275\234\345\215\200", nullptr));
+        imageLabel->setText(QCoreApplication::translate("MainWindow", "\345\275\261\345\203\217\345\267\245\344\275\234\345\215\200\357\274\210\350\253\213\351\200\217\351\201\216 \346\252\224\346\241\210 -> \351\226\213\345\225\237 \346\210\226\347\233\264\346\216\245\346\213\226\346\233\263\345\234\226\347\211\207\350\207\263\346\255\244\357\274\211", nullptr));
         zoomTitleLabel->setText(QCoreApplication::translate("MainWindow", "\347\270\256\346\224\276\357\274\232", nullptr));
 #if QT_CONFIG(tooltip)
         zoomSlider->setToolTip(QCoreApplication::translate("MainWindow", "\350\252\277\346\225\264\345\275\261\345\203\217\347\270\256\346\224\276\346\257\224\344\276\213 (10% - 400%)", nullptr));
