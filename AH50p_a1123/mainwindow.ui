@@ -56,7 +56,7 @@
         <number>6</number>
        </property>
 
-       <!-- 主要工作區：圓角矩形方塊，拖曳圖片進入時透過 dragActive 動態屬性切換高亮邊框 -->
+       <!-- 主要工作區：圓角矩形方塊，拖曳圖片進入時透過 dragActive 動態屬性切換灰色高亮邊框 -->
        <item>
         <widget class="QFrame" name="mainWorkspaceFrame">
          <property name="styleSheet">
@@ -66,8 +66,8 @@
     border-radius: 12px;
 }
 QFrame#mainWorkspaceFrame[dragActive="true"] {
-    background-color: #1c2a3a;
-    border: 2px solid #38bdf8;
+    background-color: #333336;
+    border: 2px solid #b8b8be;
 }</string>
          </property>
          <property name="frameShape">
